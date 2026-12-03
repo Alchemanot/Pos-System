@@ -1,0 +1,239 @@
+/* Staff screens. Colours and type follow the 22 screen mock-ups: dark teal bar, sage "others", orange "needs you". */
+/* shortcut: Fira Sans only if installed on the device; bundle the font files with the hub before real service (no internet dependency). */
+
+:root { /* design tokens */
+  --ink: #14262b; /* header, primary buttons, main text */
+  --ink-2: #1f3a40; /* tiles on dark backgrounds */
+  --night: #0f1d21; /* kitchen display background */
+  --bg: #eef2f1; /* page background */
+  --card: #ffffff; /* panels and buttons */
+  --line: #c9d6d3; /* borders */
+  --muted: #4b5d60; /* secondary text, 6.6:1 on white */
+  --sage: #c8d9d5; /* open table, on-time ticket */
+  --accent: #e8794a; /* needs you: send, ready; ink text on it is 5.6:1 */
+  --blue: #2f5ea8; /* preparing; white text 6.1:1 */
+  --red: #a3182f; /* late, errors; white text 7.7:1 */
+  --amber: #f3d9a4; /* due soon */
+  --cream: #f6f2ec; /* kitchen ticket body */
+  --ok: #6cc4a8; /* hub connected dot */
+  --radius: 10px; /* corners */
+  --tap: 56px; /* touch target: about 15 mm, the reference's waiter minimum */
+  font-family: 'Fira Sans', 'Segoe UI', system-ui, sans-serif; /* mock-up font, then system fonts */
+  color: var(--ink); /* default text */
+  background: var(--bg); /* default background */
+} /* end tokens */
+
+* { box-sizing: border-box; } /* sizes include padding */
+body { margin: 0; font-size: 17px; line-height: 1.45; } /* readable base size */
+body.busy { cursor: progress; } /* a command is running */
+h1, h2, h3 { margin: 0 0 .4em; line-height: 1.15; } /* tight headings */
+h1 { font-size: 2rem; } /* screen title */
+h2 { font-size: 1.35rem; } /* section title */
+h3 { font-size: 1.1rem; } /* small title */
+p { margin: 0 0 .8em; } /* paragraph spacing */
+small { display: block; font-size: .85rem; color: var(--muted); } /* secondary line under a name */
+.muted { color: var(--muted); } /* secondary text */
+.fine { font-size: .9rem; color: var(--muted); margin-top: auto; } /* footnote pinned to the bottom */
+.error { color: var(--red); font-weight: 600; min-height: 1.5em; } /* inline error, space kept so nothing jumps */
+.empty { color: var(--muted); padding: 2rem; text-align: center; display: grid; gap: 1rem; justify-items: center; } /* empty states */
+.empty.small { padding: 1rem; } /* compact empty state */
+.empty.dark { color: var(--sage); } /* on the kitchen display */
+.hint { color: var(--muted); font-size: .95rem; margin-top: 1rem; } /* how-to line */
+
+button { /* every button */
+  font: inherit; font-weight: 600; color: var(--ink); /* same type as the page */
+  min-height: var(--tap); padding: .5rem 1rem; /* large touch target */
+  background: var(--card); border: 1.5px solid var(--line); border-radius: var(--radius); /* light button */
+  cursor: pointer; touch-action: manipulation; /* no double-tap zoom delay */
+  transition: background-color .15s, border-color .15s, transform .08s; /* quick feedback */
+} /* end button */
+button:hover:not(:disabled) { border-color: var(--ink); } /* hover on desktop tills */
+button:active:not(:disabled) { transform: scale(.98); } /* press feedback on touch */
+button:disabled { opacity: .55; cursor: not-allowed; } /* cannot be used now */
+button:focus-visible, input:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; } /* keyboard focus always visible */
+button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); } /* selected toggle */
+button.primary { background: var(--ink); color: #fff; border-color: var(--ink); } /* main action */
+button.accent { background: var(--accent); border-color: var(--accent); } /* needs you */
+button.ghost { background: transparent; border-color: transparent; text-decoration: underline; min-height: 44px; } /* quiet action */
+button.wide { width: 100%; margin-top: 1rem; } /* full-width action */
+input { font: inherit; min-height: var(--tap); padding: .5rem .75rem; border: 1.5px solid var(--line); border-radius: var(--radius); width: 100%; } /* text fields */
+.field { display: grid; gap: .3rem; font-weight: 600; margin: 1rem 0; max-width: 22rem; } /* visible label above a field */
+
+/* ---------- header ---------- */
+.top { display: flex; align-items: center; gap: 1rem; background: var(--ink); color: #fff; padding: .4rem 1rem; position: sticky; top: 0; z-index: 5; } /* dark bar */
+.tabs { display: flex; gap: .25rem; overflow-x: auto; flex: 1; } /* screen tabs, scroll on phones */
+.tabs button { background: none; border: 0; color: #c9d6d3; border-bottom: 3px solid transparent; border-radius: 0; } /* plain tab */
+.tabs button[aria-current="page"] { color: #fff; border-bottom-color: #fff; } /* current tab */
+.net::before { content: ''; display: inline-block; width: .7em; height: .7em; border-radius: 50%; margin-right: .4em; background: var(--ok); } /* status dot */
+.net.down::before { background: var(--accent); } /* offline dot */
+.clock { font-weight: 700; font-variant-numeric: tabular-nums; } /* time */
+.who { background: none; color: #fff; border-color: #4b6a70; } /* switch user */
+.banner { background: var(--accent); padding: .75rem 1rem; font-weight: 600; } /* offline banner on every screen */
+
+/* ---------- PIN screen ---------- */
+.login { display: grid; grid-template-columns: 1fr 26rem; min-height: 100vh; } /* roster and keypad */
+.roster { background: var(--ink); color: #fff; padding: 2.5rem; } /* dark left panel */
+.roster-head { display: flex; justify-content: space-between; align-items: end; margin-bottom: 2rem; } /* title and clock */
+.roster-head p { color: var(--sage); } /* small line above the title */
+.clock.big { font-size: 3.5rem; line-height: 1; } /* big clock */
+.people { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 1rem; } /* staff tiles */
+.person { display: flex; gap: 1rem; align-items: center; text-align: left; min-height: 6.5rem; background: var(--ink-2); color: #fff; border-color: #35545a; } /* one person */
+.person small { color: var(--sage); } /* role on dark */
+.person[aria-pressed="true"] { background: #fff; color: var(--ink); } /* chosen person */
+.person[aria-pressed="true"] small { color: var(--muted); } /* role on white */
+.avatar { display: grid; place-items: center; width: 3.5rem; height: 3.5rem; flex: none; border-radius: 50%; background: var(--sage); color: var(--ink); font-weight: 700; font-size: 1.25rem; } /* initials */
+.pinpanel { background: #fff; padding: 2.5rem; display: flex; flex-direction: column; gap: 1rem; } /* white right panel */
+.big-hint { font-size: 1.2rem; margin-top: 30vh; } /* before a name is chosen */
+.dots { display: flex; gap: 1.2rem; justify-content: center; margin: 1rem 0; } /* PIN progress */
+.dots span { width: 1.3rem; height: 1.3rem; border-radius: 50%; border: 2px solid var(--ink); } /* empty dot */
+.dots span.on { background: var(--ink); } /* filled dot */
+.keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; } /* number pad */
+.keypad button { min-height: 4.2rem; font-size: 1.6rem; } /* big keys */
+.keypad button[data-key="clear"], .keypad button[data-key="back"] { font-size: 1.05rem; } /* word keys */
+
+/* ---------- tables, menu, ticket ---------- */
+.till { display: grid; grid-template-columns: 19rem 1fr 26rem; height: calc(100vh - 68px); } /* three columns under the header */
+.till > * { overflow-y: auto; } /* each column scrolls on its own */
+.bills { background: #fff; border-right: 1px solid var(--line); padding: 1rem; } /* table map column */
+.warn { background: #fbe3d6; border: 1.5px dashed var(--accent); border-radius: var(--radius); padding: .75rem 1rem; margin-bottom: 1rem; font-weight: 600; } /* attention box */
+.warn button { margin-top: .5rem; display: block; } /* its action */
+.seg { display: flex; gap: .3rem; background: var(--bg); padding: .3rem; border-radius: calc(var(--radius) + 4px); margin-bottom: 1rem; } /* segmented control */
+.seg button { flex: 1; border-color: transparent; background: transparent; } /* segment */
+.seg button[aria-pressed="true"] { background: #fff; color: var(--ink); border-color: var(--ink); } /* chosen segment */
+.tables { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); gap: .75rem; } /* table tiles, at least two per row in the narrow column */
+.tile { aspect-ratio: 1; display: grid; place-content: center; gap: .1rem; border-radius: 14px; } /* one table */
+.tile b { font-size: 2.2rem; line-height: 1; } /* table number */
+.tile small { color: inherit; font-weight: 600; } /* Free / Open */
+.tile.free, .key.free { border: 2.5px dashed var(--muted); background: transparent; } /* free table */
+.tile.open, .key.open { background: var(--sage); border-color: var(--sage); } /* open bill */
+.tile[aria-pressed="true"] { background: var(--ink); color: #fff; border: 2.5px solid var(--ink); } /* chosen table */
+.legend { display: flex; align-items: center; gap: .4rem; margin-top: 1rem; color: var(--muted); font-size: .9rem; } /* legend */
+.key { display: inline-block; width: 1rem; height: 1rem; border-radius: 4px; margin-left: .6rem; } /* legend swatch */
+
+.menu { padding: 1rem 1.25rem; } /* middle column */
+.chips { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: 1rem; } /* category tabs */
+.chips button { border-radius: 999px; padding: .5rem 1.25rem; } /* pill */
+.items { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .75rem; } /* item grid */
+.item { display: flex; flex-direction: column; justify-content: space-between; align-items: stretch; text-align: left; min-height: 7rem; gap: .5rem; } /* item card */
+.item > span { display: flex; justify-content: space-between; align-items: end; font-weight: 500; } /* price row */
+.item small { display: inline; text-align: right; } /* station label beside the price */
+.item > span > span { white-space: nowrap; } /* "250 ден" never splits */
+.item:disabled { background: #e4eae9; opacity: .7; } /* sold out */
+
+.ticket { background: #fff; border-left: 1px solid var(--line); display: flex; flex-direction: column; } /* bill column */
+.ticket-head { display: flex; gap: 1rem; align-items: center; padding: 1rem 1.25rem; border-bottom: 1px solid var(--line); } /* bill header */
+.ticket-head h2, .ticket-head p { margin: 0; } /* compact */
+.big-label { font-size: 3rem; line-height: 1; font-weight: 800; } /* table number */
+.lines { list-style: none; margin: 0; padding: 0; flex: 1; overflow-y: auto; } /* bill lines */
+.line { display: grid; grid-template-columns: 2.5rem 1fr auto 4rem; grid-template-areas: "q n b p" ". a a a"; gap: .2rem .5rem; align-items: center; padding: .6rem 1.25rem; border-bottom: 1px solid var(--bg); } /* one line */
+.line .qty { grid-area: q; font-weight: 700; } /* quantity */
+.line .name { grid-area: n; font-weight: 600; } /* name */
+.line .badge { grid-area: b; } /* status */
+.line .price { grid-area: p; text-align: right; font-variant-numeric: tabular-nums; } /* amount */
+.line .act { grid-area: a; justify-self: end; } /* line action */
+.line .act:empty { display: none; } /* no action row when there is none */
+.line.voided .name { text-decoration: line-through; color: var(--muted); } /* voided line */
+.line.voided .price { text-decoration: line-through; color: var(--muted); } /* not billed */
+.bad { color: var(--red); } /* void reason */
+.badge { display: inline-block; padding: .15rem .6rem; border-radius: 6px; font-size: .85rem; font-weight: 700; white-space: nowrap; background: var(--bg); } /* status pill */
+.badge.new { background: #fff; border: 1.5px solid var(--line); } /* not sent */
+.badge.sent { background: var(--sage); } /* waiting in the kitchen */
+.badge.preparing { background: var(--blue); color: #fff; } /* cooking */
+.badge.ready { background: var(--accent); } /* pick up */
+.badge.served { background: transparent; color: var(--muted); } /* done */
+.badge.voided, .badge.unknown { background: #f6d9dd; color: var(--red); } /* voided / ask the printer */
+.ticket-foot { padding: 1rem 1.25rem; border-top: 2px solid var(--ink); background: #fff; } /* totals and actions */
+.sum { display: flex; justify-content: space-between; align-items: baseline; font-weight: 600; } /* total row */
+.sum strong { font-size: 2rem; } /* big total */
+.sum.sub { font-weight: 400; } /* paid / still to pay */
+.actions { display: flex; gap: .6rem; margin-top: 1rem; } /* button row */
+.actions > * { flex: 1; } /* equal buttons */
+.actions.three { flex-wrap: wrap; } /* three outcomes may wrap */
+
+/* ---------- payment ---------- */
+.pay { max-width: 34rem; } /* readable width */
+.pay-head { display: flex; justify-content: space-between; align-items: center; } /* title and back */
+.row { display: flex; justify-content: space-between; align-items: center; margin: 1rem 0; font-weight: 600; } /* label and value */
+.row strong { font-size: 1.6rem; } /* big value */
+.stepper { display: flex; align-items: center; gap: 1rem; } /* − n + */
+.stepper button { width: var(--tap); font-size: 1.4rem; } /* square steps */
+.stepper b { min-width: 2ch; text-align: center; font-size: 1.4rem; } /* count */
+.this { display: flex; justify-content: space-between; align-items: baseline; margin: 1rem 0; } /* this payment */
+.this strong { font-size: 2.6rem; } /* amount */
+.quick { display: flex; gap: .5rem; margin-bottom: .75rem; } /* one-tap amounts */
+.quick button { flex: 1; } /* equal width */
+.card-wait { background: #fff; border: 2px solid var(--ink); border-radius: var(--radius); padding: 1rem; margin-top: 1rem; } /* waiting for the terminal */
+.card-wait.unknown { border: 2px dashed var(--red); background: #fdf0f1; } /* outcome unknown */
+
+/* ---------- kitchen and bar ---------- */
+.kds { background: var(--night); color: #fff; min-height: calc(100vh - 68px); padding: 1rem; } /* dark display */
+.kds-head { display: flex; gap: 2rem; align-items: baseline; margin-bottom: 1rem; font-size: 1.3rem; } /* title and counts */
+.kds-body { display: grid; grid-template-columns: 1fr 20rem; gap: 1rem; } /* tickets and to-do */
+.tickets { display: grid; grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr)); gap: 1rem; align-items: start; } /* ticket grid */
+.kticket { background: var(--cream); color: var(--ink); border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column; } /* one ticket */
+.kticket header { display: flex; gap: .75rem; align-items: center; padding: .75rem 1rem; background: var(--sage); } /* on time */
+.kticket.soon header { background: var(--amber); } /* due soon */
+.kticket.late header { background: var(--red); color: #fff; } /* late */
+.timer { margin-left: auto; text-align: right; } /* elapsed time */
+.timer b { font-size: 1.8rem; display: block; line-height: 1; } /* minutes */
+.timer small { color: inherit; font-weight: 700; } /* late / on time */
+.kticket ul { list-style: none; margin: 0; padding: 0; } /* dishes */
+.kticket li button { display: grid; grid-template-columns: 2rem 1fr auto; gap: .5rem; align-items: center; width: 100%; text-align: left; border: 0; border-bottom: 1px solid #e2ddd5; border-radius: 0; background: transparent; font-size: 1.2rem; } /* one dish, whole row is the button */
+.kticket li small { color: var(--red); font-weight: 600; font-size: .95rem; } /* modifiers in red, as on the mock-up */
+.kticket > .wide { margin: 1rem; width: auto; } /* bulk ready */
+.todo { color: #fff; display: flex; flex-direction: column; } /* still to make */
+.todo ul { list-style: none; margin: 0; padding: 0; } /* list */
+.todo li { display: flex; gap: 1.25rem; padding: .5rem 0; border-bottom: 1px solid #2c4248; font-size: 1.2rem; } /* one dish */
+.todo li b { min-width: 2ch; } /* count */
+.todo .fine { color: var(--sage); } /* hint on dark */
+
+/* ---------- day screen ---------- */
+.page { padding: 1.5rem; display: grid; gap: 1.5rem; max-width: 60rem; } /* simple page */
+.panel { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 1.5rem; } /* section card */
+.rows { list-style: none; padding: 0; margin: 0; } /* receipt list */
+.rows li { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; padding: .6rem 0; border-bottom: 1px solid var(--bg); } /* one receipt */
+.rows li > span:first-child { flex: 1; } /* description takes the space */
+
+/* ---------- dialogs and messages ---------- */
+.scrim { position: fixed; inset: 0; background: rgba(15, 29, 33, .55); display: grid; place-items: center; padding: 1rem; z-index: 10; } /* dim the screen */
+.modal { background: #fff; border-radius: 14px; padding: 1.5rem; width: min(34rem, 100%); max-height: 90vh; overflow-y: auto; } /* dialog */
+.opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: .6rem; margin-bottom: 1rem; } /* option buttons */
+.opts small { color: inherit; opacity: .8; } /* price or role under an option */
+#toast { position: fixed; left: 50%; bottom: 1.5rem; transform: translate(-50%, 2rem); opacity: 0; pointer-events: none; background: var(--ink); color: #fff; padding: .9rem 1.4rem; border-radius: var(--radius); font-weight: 600; max-width: min(36rem, 92vw); transition: opacity .2s, transform .2s; z-index: 20; } /* message, hidden */
+#toast.show { opacity: 1; transform: translate(-50%, 0); } /* message shown */
+#toast.error { background: var(--red); } /* error message */
+.mobile-only { display: none; } /* back buttons only on phones */
+
+/* ---------- tablets ---------- */
+@media (max-width: 1200px) { /* smaller tills */
+  .till { grid-template-columns: 15rem 1fr 22rem; } /* narrower side columns */
+  .kds-body { grid-template-columns: 1fr; } /* to-do under the tickets */
+} /* end tablets */
+
+/* ---------- phones: one column at a time ---------- */
+@media (max-width: 860px) { /* waiter phones */
+  .login { grid-template-columns: 1fr; } /* stack roster and keypad */
+  .roster { padding: 1.25rem; } /* less padding */
+  .people { grid-template-columns: 1fr 1fr; } /* two tiles per row */
+  .person { min-height: 4.5rem; flex-direction: column; align-items: flex-start; gap: .4rem; } /* compact tiles */
+  .avatar { display: none; } /* no room for initials */
+  .clock.big { font-size: 2rem; } /* smaller clock */
+  .pinpanel { padding: 1.25rem; } /* less padding */
+  .big-hint { margin-top: 0; } /* no gap */
+  .top { flex-wrap: wrap; gap: .5rem; } /* header wraps */
+  .tabs { order: 3; flex-basis: 100%; } /* tabs on their own row */
+  .till { display: flex; flex-direction: column; height: auto; } /* no columns; flex so the bill can move first */
+  .till .menu, .till .ticket { display: none; } /* map first */
+  .till.picked .bills { display: none; } /* a table is chosen: hide the map */
+  .till.picked .menu, .till.picked .ticket { display: block; } /* show its menu and bill */
+  .till.picked .ticket { order: -1; } /* bill first */
+  .mobile-only { display: inline-block; } /* back buttons */
+  .ticket-foot { position: sticky; bottom: 0; } /* actions stay in reach */
+  .lines { max-height: 40vh; } /* menu stays visible below */
+  .items { grid-template-columns: 1fr 1fr; } /* two items per row */
+  .kds-body, .tickets { grid-template-columns: 1fr; } /* one ticket per row */
+} /* end phones */
+
+@media (prefers-reduced-motion: reduce) { /* motion-sensitive users */
+  * { transition: none !important; } /* no animation */
+} /* end reduced motion */

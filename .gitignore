@@ -1,0 +1,9 @@
+node_modules/
+.env
+db/.pgdata/
+db/.pg.log
+.claude/settings.local.json
+# third-party agent skills installed locally, not part of the POS
+.agents/
+skills/
+skills-lock.json
