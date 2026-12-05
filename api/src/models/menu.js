@@ -20,3 +20,9 @@ export async function get(db, venueId) { // venueId from the sign-in token
   ); // end of query
   return rows; // the menu
 }
+
+// The guest menu: the venue's name and its menu, for the public QR page. Null when the venue does not exist.
+export async function guest(db, venueId) { // venueId from the hub's VENUE_ID
+  const { rows: [venue] } = await db.query('select name from venue where id = $1', [venueId]); // the venue's name for the page title
+  return venue ? { venue: venue.name, menu: await get(db, venueId) } : null; // same menu the staff see, sold-out flags included
+}

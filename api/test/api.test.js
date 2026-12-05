@@ -167,3 +167,30 @@ test('a locked-out PIN says so instead of "wrong PIN"', async () => { // lockout
   assert.equal(locked.statusCode, 429); // refused
   assert.match(locked.json().error, /try again in 5 min/i); // and the screen can say why and for how long
 }); // end of test
+
+test('day report: managers only, numbers match the service above', async () => { // manager screen
+  assert.equal((await call('GET', '/reports/day')).statusCode, 403); // a waiter cannot see it
+  const r = ok(await call('GET', '/reports/day', undefined, 'manager'), 200); // the closed day: nothing newer is open
+  assert.ok(r.day.closed_at); // the day the tests just closed
+  assert.equal(r.totals.paid_bills, 3); // table 1 and two counter orders
+  assert.equal(r.totals.sales_minor, 60000); // 300 + 150 + 150 MKD
+  assert.equal(r.payments.cash_minor + r.payments.card_minor, r.totals.sales_minor); // every denar of sales is a payment
+  assert.deepEqual([r.payments.cash_minor, r.payments.card_minor], [25000, 35000]); // 100 + 150 cash, 200 + 150 card; the declined card is not counted
+  assert.equal(r.totals.open_bills, 0); // the day could only close with none
+  assert.equal(r.voids.length, 4); // kebab, beer and coffee on the cancelled order, kebab on the counter order
+  assert.ok(r.voids.every((v) => v.voided_by && v.approved_by === 'Марко' && v.void_reason)); // who, approver and why on every void
+  assert.equal(r.top_items[0].name, 'Скопско 0.5'); // beer sold most: 2 + 1 + 1
+  assert.equal(r.staff.find((x) => x.name === 'Ана').paid_bills, 3); // the waiter opened all three
+}); // end of test
+
+test('guest menu: public, and only this hub\'s venue', async () => { // QR menu
+  process.env.VENUE_ID = String(ids.venue); // hub pinned to this run's venue
+  const guest = await app.inject({ method: 'GET', url: '/guest/menu' }); // no token
+  assert.equal(guest.statusCode, 200); // public
+  assert.equal(guest.json().venue, 'Бистро Демо'); // the venue's name for the header
+  assert.equal(guest.json().menu.length, 6); // every tab
+  assert.ok(guest.json().menu.flatMap((c) => c.items).find((i) => i.name === 'Пастрмајлија').sold_out); // sold-out items are flagged, not hidden
+  delete process.env.VENUE_ID; // a hub serving no particular venue
+  assert.equal((await app.inject({ method: 'GET', url: '/guest/menu' })).statusCode, 404); // has no guest menu to show
+  assert.equal((await app.inject({ method: 'GET', url: '/guest' })).statusCode, 200); // the page itself is served
+}); // end of test

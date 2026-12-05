@@ -2,7 +2,7 @@
 import { httpError } from '../errors.js'; // HTTP errors
 import { checkPin, lockedFor } from '../auth.js'; // PIN check with lockout
 
-const MANAGERS = ['supervisor', 'manager', 'owner']; // roles that may approve voids and close the day
+export const MANAGERS = ['supervisor', 'manager', 'owner']; // roles that may approve voids, close the day and read reports
 
 // Active staff for the PIN screen: names only, never hashes. venueId null = every venue.
 export async function roster(db, venueId = null) { // returns [{ id, venue_id, name, role }]

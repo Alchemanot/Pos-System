@@ -4,8 +4,8 @@ import { html, raw, money, amount, since, clock, uuid, share, initials } from '.
 
 const MANAGERS = ['supervisor', 'manager', 'owner']; // roles that approve voids and close the day (same list as the API)
 const ROLE = { cashier: 'Cashier', waiter: 'Waiter', kitchen: 'Kitchen', bar: 'Bar', supervisor: 'Supervisor', manager: 'Manager', owner: 'Owner' }; // role labels
-const START = { kitchen: 'kitchen', bar: 'bar' }; // kitchen and bar staff land on their display; everyone else on tables
-const TABS = [['tables', 'Tables'], ['kitchen', 'Kitchen'], ['bar', 'Bar'], ['day', 'Day']]; // header tabs
+const START = { kitchen: 'kitchen', bar: 'bar', manager: 'report', owner: 'report' }; // kitchen and bar staff land on their display, managers on the report; everyone else on tables
+const TABS = [['tables', 'Tables'], ['kitchen', 'Kitchen'], ['bar', 'Bar'], ['day', 'Day'], ['report', 'Report']]; // header tabs; Report only for managers
 const STATUS = { new: 'Not sent', sent: 'Sent', preparing: 'Preparing', ready: 'Ready', served: 'Served', voided: 'Voided' }; // line status labels
 const NEXT = { sent: 'preparing', preparing: 'ready', ready: 'preparing' }; // kitchen tap: move on; tapping a ready dish takes it back
 const REASONS = ['Wrong item', 'Guest changed mind', 'Quality complaint', 'Kitchen mistake']; // void reason codes
@@ -27,6 +27,7 @@ const s = { // all screen state
   pay: null, // payment in progress: { payers, method, received, key }
   kitchen: [], // kitchen or bar queue
   day: null, receipts: [], dayLeft: null, // business day screen
+  report: null, // manager report
   modal: null, // open dialog, if any
   busy: false, // a command is in flight: further taps are ignored (no double send or charge)
 }; // end of state
@@ -84,6 +85,8 @@ async function load(quiet = false) { // called after sign-in, on tab change and 
     } else if (s.view === 'day') { // business day
       const [day, receipts] = await Promise.all([api('GET', '/days/current'), api('GET', '/receipts/pending')]); // in parallel
       Object.assign(s, { day: day.day, receipts }); // store
+    } else if (s.view === 'report') { // manager report
+      s.report = await api('GET', '/reports/day'); // the day's numbers
     } else { // kitchen or bar display
       s.kitchen = await api('GET', `/kitchen?station=${s.view}`); // the station's queue
     } // end of screens
@@ -137,7 +140,7 @@ function render() { // cheap: the screens are small
 // Top bar with screen tabs, hub status, clock and switch user.
 function header() { // signed-in only
   return html`<header class="top">${[ // dark bar
-    html`<nav class="tabs" aria-label="Screens">${TABS.map(([v, label]) => html`<button data-act="go" data-view="${v}"${raw(s.view === v ? ' aria-current="page"' : '')}>${label}</button>`)}</nav>`, // tabs
+    html`<nav class="tabs" aria-label="Screens">${TABS.filter(([v]) => v !== 'report' || MANAGERS.includes(s.me.role)).map(([v, label]) => html`<button data-act="go" data-view="${v}"${raw(s.view === v ? ' aria-current="page"' : '')}>${label}</button>`)}</nav>`, // tabs
     html`<span class="net ${s.online ? 'ok' : 'down'}">${s.online ? 'Hub connected' : 'Hub unreachable'}</span>`, // status dot and text
     html`<span class="clock">${clock()}</span>`, // time
     html`<button class="who" data-act="signout"><b>${s.me.name}</b> Switch user</button>`, // sign out
@@ -330,7 +333,46 @@ function dayView() { // day screen
   ]}</main>`; // end
 }
 
-const VIEWS = { tables: tablesView, kitchen: kitchenView, bar: kitchenView, day: dayView }; // screen per tab
+// "1 bill", "3 bills".
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`; // English plural for counts
+
+// One headline number.
+const kpi = (label, value, sub, tone = '') => html`<div class="kpi ${tone}"><span>${label}</span><strong>${value}</strong><small>${sub}</small></div>`; // label, big value, context line
+
+// Manager report: headline numbers, payments, best sellers, staff, open bills, voids, and the guest menu link.
+function reportView() { // managers only; the API refuses everyone else
+  const r = s.report; // the report, or null while it loads
+  if (!r || !r.day) return html`<main class="page"><p class="empty">${r ? 'No business day yet. Open one on the Day tab.' : 'Loading the report…'}</p></main>`; // nothing to show yet
+  const t = r.totals, p = r.payments, d = r.day; // parts of the report
+  const taken = p.cash_minor + p.card_minor; // money taken
+  const pct = (v) => (taken ? Math.round((v * 100) / taken) : 0); // percent of the money taken
+  const avg = t.paid_bills ? Math.round(t.sales_minor / t.paid_bills / 100) * 100 : 0; // average bill, whole denars
+  const guest = `${location.origin}/guest`; // the address for the table QR codes
+  const empty = (text) => html`<p class="empty small">${text}</p>`; // empty list
+  return html`<main class="page report">${[ // wide page
+    html`<header class="report-head"><h1>Day report</h1><p class="muted">Business date <b>${d.business_date}</b>, ${d.closed_at ? `closed ${new Date(d.closed_at).toLocaleString('en-GB')}` : `open since ${new Date(d.opened_at).toLocaleString('en-GB')}`}. Updates by itself every few seconds.</p></header>`, // which day
+    html`<section class="kpis" aria-label="Headline numbers">${[ // four tiles
+      kpi('Sales', money(t.sales_minor), `${plural(t.paid_bills, 'paid bill')}, average ${money(avg)}`), // what was sold
+      kpi('Open bills', money(t.open_minor), `${plural(t.open_bills, 'bill')} still at the tables`, t.open_bills ? 'open' : ''), // not paid yet
+      kpi('Tips', money(p.tips_minor), 'Kept apart from sales'), // tips
+      kpi('Voids', money(t.void_minor), `${plural(t.void_count, 'item')} taken back`, t.void_count ? 'warn' : ''), // exceptions
+    ]}</section>`, // end of tiles
+    html`<div class="report-grid">${[ // panels
+      html`<section class="panel"><h2>Payments</h2>${[ // cash vs card
+        [['Cash', p.cash_minor], ['Card', p.card_minor]].map(([name, v]) => html`<div class="split"><span>${name}</span><b>${money(v)}</b><span class="bar" aria-hidden="true"><span style="width:${pct(v)}%"></span></span><small>${pct(v)}%</small></div>`), // one row per method, the number always in text
+        p.card_in_flight > 0 && html`<div class="warn">${plural(p.card_in_flight, 'card payment')} waiting for the terminal or a manager. Not counted yet.</div>`, // in flight
+        t.cancelled_bills > 0 && html`<p class="muted">${plural(t.cancelled_bills, 'bill')} cancelled with nothing to pay.</p>`, // freed tables
+      ]}</section>`, // end of payments
+      html`<section class="panel"><h2>Best sellers</h2>${r.top_items.length ? html`<table><thead><tr><th scope="col">Item</th><th scope="col" class="num">Sold</th><th scope="col" class="num">Sales</th></tr></thead><tbody>${r.top_items.map((i) => html`<tr><td>${i.name}<small>${i.station === 'bar' ? 'Bar' : 'Kitchen'}</small></td><td class="num">${i.quantity}</td><td class="num">${amount(i.sales_minor)}</td></tr>`)}</tbody></table>` : empty('Nothing sent to the kitchen or bar yet.')}</section>`, // top 10
+      html`<section class="panel"><h2>Staff</h2>${r.staff.length ? html`<table><thead><tr><th scope="col">Name</th><th scope="col" class="num">Paid bills</th><th scope="col" class="num">Sales</th><th scope="col" class="num">Open</th></tr></thead><tbody>${r.staff.map((x) => html`<tr><td>${x.name}<small>${ROLE[x.role] ?? x.role}</small></td><td class="num">${x.paid_bills}</td><td class="num">${amount(x.sales_minor)}</td><td class="num">${x.open_bills}</td></tr>`)}</tbody></table>` : empty('No bills opened yet.')}</section>`, // per person
+      html`<section class="panel"><h2>Open bills</h2>${r.open_bills.length ? html`<table><thead><tr><th scope="col">Table</th><th scope="col">Waiter</th><th scope="col" class="num">Open for</th><th scope="col" class="num">Total</th><th scope="col" class="num">Paid</th></tr></thead><tbody>${r.open_bills.map((o) => html`<tr><td>${o.table_label ?? `Counter #${o.id}`}</td><td>${o.waiter}</td><td class="num">${since(o.opened_at)}</td><td class="num">${amount(o.total_minor)}</td><td class="num">${amount(o.paid_minor)}</td></tr>`)}</tbody></table>` : empty('No open bills.')}</section>`, // oldest first
+      html`<section class="panel"><h2>Voids</h2>${r.voids.length ? html`<ul class="rows voids">${r.voids.map((v) => html`<li><span><b>${v.quantity}× ${v.name}</b><small>${v.void_reason}. Voided by ${v.voided_by}, approved by ${v.approved_by}, ${v.table_label ? `table ${v.table_label}` : `counter order ${v.order_id}`}.</small></span><b class="num">${money(v.amount_minor)}</b></li>`)}</ul>` : empty('No voids today.')}</section>`, // every void with who and why
+      html`<section class="panel"><h2>Guest menu</h2><p>Guests scan a QR code on the table and see the live menu on their phone, sold-out items included. Make a QR code of this address and print it for the tables:</p><p class="url"><a href="/guest" target="_blank" rel="noopener">${guest}</a></p><p class="muted">With a temporary demo link the address changes on every restart, so print the codes once the hub has its permanent address.</p></section>`, // QR link
+    ]}</div>`, // end of panels
+  ]}</main>`; // end
+}
+
+const VIEWS = { tables: tablesView, kitchen: kitchenView, bar: kitchenView, day: dayView, report: reportView }; // screen per tab
 
 // ---------- dialogs ----------
 

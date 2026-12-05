@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en"> <!-- page text in English; menu names stay as entered (Macedonian Cyrillic) -->
+<head> <!-- document settings -->
+  <meta charset="utf-8"> <!-- Cyrillic needs UTF-8 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"> <!-- guests' phones; zoom stays allowed -->
+  <meta name="theme-color" content="#14262b"> <!-- phone status bar matches the header -->
+  <title>Menu</title> <!-- replaced by the venue's name once loaded -->
+  <link rel="stylesheet" href="/web/style.css"> <!-- shared tokens and the guest section -->
+  <script type="module" src="/web/guest.js"></script> <!-- loads and draws the menu -->
+</head> <!-- end head -->
+<body> <!-- page -->
+  <main id="guest" class="guest" aria-busy="true"><p class="empty">Loading the menu…</p></main> <!-- the menu renders here -->
+  <noscript>This menu needs JavaScript. Please ask your waiter for a printed menu.</noscript> <!-- fallback -->
+</body> <!-- end body -->
+</html> <!-- end document -->

@@ -7,6 +7,7 @@ import daysController from './controllers/days.js'; // /days
 import menuController from './controllers/menu.js'; // /menu
 import ordersController from './controllers/orders.js'; // /tables, /orders, /lines, /kitchen
 import paymentsController from './controllers/payments.js'; // /payments, /receipts
+import reportsController from './controllers/reports.js'; // /reports: manager numbers
 import webController from './controllers/web.js'; // / and /web/*: the staff screens
 
 export function buildApp({ logger = false } = {}) { // returns a Fastify instance ready to listen
@@ -34,6 +35,7 @@ export function buildApp({ logger = false } = {}) { // returns a Fastify instanc
   app.register(menuController); // menu
   app.register(ordersController); // orders and lines
   app.register(paymentsController); // payments and receipts
+  app.register(reportsController); // manager report
   app.register(webController); // staff screens
   return app; // ready
 }

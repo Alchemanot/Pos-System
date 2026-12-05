@@ -194,6 +194,52 @@ input { font: inherit; min-height: var(--tap); padding: .5rem .75rem; border: 1.
 .rows li { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; padding: .6rem 0; border-bottom: 1px solid var(--bg); } /* one receipt */
 .rows li > span:first-child { flex: 1; } /* description takes the space */
 
+/* ---------- manager report ---------- */
+.page.report { max-width: 84rem; } /* wider: tables side by side */
+.report-head p { margin: 0; } /* compact intro */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem; } /* four headline tiles */
+.kpi { background: #fff; border: 1px solid var(--line); border-left: 6px solid var(--ink); border-radius: var(--radius); padding: 1rem 1.25rem; display: grid; gap: .2rem; } /* one tile; the left edge carries its tone */
+.kpi > span { font-weight: 600; color: var(--muted); } /* label */
+.kpi strong { font-size: 2rem; line-height: 1.1; font-variant-numeric: tabular-nums; } /* the number */
+.kpi.open { border-left-color: var(--sage); } /* bills still open */
+.kpi.warn { border-left-color: var(--accent); } /* voids: worth a look, the text says how many */
+.report-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(24rem, 1fr)); gap: 1.5rem; align-items: start; } /* panels in two columns on a till, one on a phone */
+.report-grid h2 { margin-bottom: .75rem; } /* panel title */
+.split { display: grid; grid-template-columns: 4rem auto 1fr 3rem; gap: .75rem; align-items: center; padding: .5rem 0; } /* method, amount, bar, percent */
+.split b { font-variant-numeric: tabular-nums; } /* amounts line up */
+.split small { text-align: right; font-weight: 600; } /* percent */
+.bar { height: .75rem; background: var(--bg); border-radius: 999px; overflow: hidden; } /* track */
+.bar span { display: block; height: 100%; background: var(--ink); border-radius: 999px; } /* filled part */
+.report table { width: 100%; border-collapse: collapse; } /* plain data table */
+.report th { text-align: left; font-size: .85rem; color: var(--muted); font-weight: 600; padding: .4rem .5rem; border-bottom: 1.5px solid var(--line); } /* column titles */
+.report td { padding: .55rem .5rem; border-bottom: 1px solid var(--bg); vertical-align: top; } /* cells */
+.report .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; } /* numbers right-aligned */
+.voids li > span { flex: 1; } /* description takes the space */
+.url { font-weight: 600; word-break: break-all; } /* the guest link wraps on phones */
+a { color: var(--blue); } /* links: 6.4:1 on white */
+a:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; } /* keyboard focus */
+
+/* ---------- guest menu (guest.html, guests' phones) ---------- */
+.guest { max-width: 44rem; margin: 0 auto; background: var(--cream); min-height: 100vh; } /* one readable column; warm paper tone */
+.guest-head { background: var(--ink); color: #fff; padding: 2rem 1.25rem 1.5rem; } /* venue name on the house colour */
+.guest-head h1 { font-size: 2.1rem; margin: 0; } /* venue name */
+.guest-head p { color: var(--sage); margin: .3rem 0 0; } /* 10.7:1 on ink */
+.guest-nav { position: sticky; top: 0; z-index: 2; display: flex; gap: .5rem; overflow-x: auto; padding: .75rem 1.25rem; background: var(--cream); border-bottom: 1px solid #e2ddd5; scrollbar-width: none; } /* categories stay in reach while scrolling */
+.guest-nav a { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 1.1rem; border: 1.5px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink); font-weight: 600; text-decoration: none; } /* one category, 44px touch target */
+.guest-nav a:hover { border-color: var(--ink); } /* hover on desktop */
+.guest-section { padding: 1.5rem 1.25rem .5rem; scroll-margin-top: 4.5rem; } /* a jump lands below the sticky bar, not under it */
+.guest-section h2 { font-size: 1.5rem; padding-bottom: .4rem; border-bottom: 2px solid var(--ink); } /* category title */
+.dishes { list-style: none; margin: 0; padding: 0; } /* items */
+.dish { display: grid; grid-template-columns: 1fr auto; gap: .15rem 1rem; padding: .85rem 0; border-bottom: 1px solid #e2ddd5; } /* name and price, details below */
+.dish b { font-size: 1.1rem; } /* item name */
+.dish .price { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; } /* "250 ден" never splits */
+.dish small { grid-column: 1 / -1; } /* allergens and extras under the name */
+.dish.sold b, .dish.sold .price { color: var(--muted); } /* sold out: dimmed, and the label below says so */
+.dish.sold .price { text-decoration: line-through; } /* cannot be ordered */
+.tag { display: inline-block; margin-left: .5rem; padding: .05rem .5rem; border-radius: 6px; background: #f6d9dd; color: var(--red); font-size: .8rem; font-weight: 700; vertical-align: middle; } /* "Sold out today", 5.8:1 */
+.guest-foot { padding: 1.5rem 1.25rem 3rem; color: var(--muted); } /* allergy and ordering note */
+.guest-foot b { color: var(--ink); } /* the important part */
+
 /* ---------- dialogs and messages ---------- */
 .scrim { position: fixed; inset: 0; background: rgba(15, 29, 33, .55); display: grid; place-items: center; padding: 1rem; z-index: 10; } /* dim the screen */
 .modal { background: #fff; border-radius: 14px; padding: 1.5rem; width: min(34rem, 100%); max-height: 90vh; overflow-y: auto; } /* dialog */
