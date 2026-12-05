@@ -42,7 +42,8 @@ test('day opens once; orders need it', async () => { // business day
 
 test('menu and one order per table', async () => { // ordering basics
   const menu = ok(await call('GET', '/menu'), 200); // the menu
-  assert.equal(menu.length, 2); // two tabs
+  assert.deepEqual(menu.map((c) => c.name), ['Предјадења', 'Скара', 'Салати', 'Прилози', 'Пијалоци', 'Вино и ракија']); // six tabs, kitchen before bar
+  assert.equal(menu.flatMap((c) => c.items).length, 30); // 5 original items + 25 from addMenu
   s.order = ok(await call('POST', '/orders', { table_id: ids.tables[0] }), 201); // open table 1
   const again = await call('POST', '/orders', { table_id: ids.tables[0] }); // second waiter
   assert.equal(again.statusCode, 409); // refused

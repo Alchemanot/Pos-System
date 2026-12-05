@@ -16,7 +16,7 @@ export async function seed(db) { // db: a pg client inside a transaction
        ($1, 'Ана', 'waiter', $2), ($1, 'Марко', 'manager', $3), ($1, 'Елена', 'cashier', $4) -- name, role, PIN hash
      returning id`, [venue.id, hashPin('1111'), hashPin('2222'), hashPin('3333')]); // parameters
   const [grill, drinks] = await one( // two menu tabs
-    `insert into menu_category (venue_id, name, sort_order) values ($1, 'Скара', 1), ($1, 'Пијалоци', 2) returning id`, [venue.id]); // categories
+    `insert into menu_category (venue_id, name, sort_order) values ($1, 'Скара', 2), ($1, 'Пијалоци', 5) returning id`, [venue.id]); // categories; addMenu fills the gaps
   const [kebab10, kebab5, pastrmajlija, beer, coffee] = await one( // menu items; each portion is its own item
     `insert into menu_item (category_id, name, price_minor, tax_rate_bp, station, allergens, sold_out) values -- items
        ($1, 'Ќебапи 10 парчиња', 25000, 1000, 'kitchen', null, false), -- 250 MKD, 10% VAT, allergens unknown
@@ -27,10 +27,48 @@ export async function seed(db) { // db: a pg client inside a transaction
      returning id`, [grill.id, drinks.id]); // parameters
   const [kajmak] = await one( // one modifier
     "insert into menu_modifier (menu_item_id, name, price_delta_minor) values ($1, 'Кајмак', 5000) returning id", [kebab10.id]); // +50 MKD
+  await addMenu(db, venue.id, grill.id, drinks.id); // the rest of the menu
   return { // ids the caller may need
     venue: venue.id, tables: tables.map((t) => t.id), waiter: waiter.id, manager: manager.id, cashier: cashier.id, // venue and people
     kebab10: kebab10.id, kebab5: kebab5.id, pastrmajlija: pastrmajlija.id, beer: beer.id, coffee: coffee.id, kajmak: kajmak.id, // menu
   }; // end of ids
+}
+
+// The rest of the demo menu, so the ordering, kitchen and bar screens look like a real shift.
+// Prices in denars x100, tax-inclusive. VAT: 18% on alcohol, 10% on food and soft drinks.
+export async function addMenu(db, venueId, grillId, drinksId) { // grillId, drinksId: the 'Скара' and 'Пијалоци' tabs
+  const { rows: [starters, salads, sides, wine] } = await db.query( // four more tabs, between and after the first two
+    `insert into menu_category (venue_id, name, sort_order) values -- tabs
+       ($1, 'Предјадења', 1), ($1, 'Салати', 3), ($1, 'Прилози', 4), ($1, 'Вино и ракија', 6) -- Скара is 2, Пијалоци 5
+     returning id`, [venueId]); // parameters
+  await db.query( // the items
+    `insert into menu_item (category_id, name, price_minor, tax_rate_bp, station, allergens) values -- kitchen first
+       ($1, 'Ајвар', 12000, 1000, 'kitchen', null), -- roasted pepper spread
+       ($1, 'Таратор', 15000, 1000, 'kitchen', 'milk, nuts'), -- yoghurt and cucumber
+       ($1, 'Пинџур', 13000, 1000, 'kitchen', null), -- pepper and tomato spread
+       ($1, 'Сирење', 16000, 1000, 'kitchen', 'milk'), -- white cheese
+       ($2, 'Плескавица', 26000, 1000, 'kitchen', 'gluten'), -- grilled patty
+       ($2, 'Пилешки стек', 29000, 1000, 'kitchen', null), -- chicken breast
+       ($2, 'Свинска вешалица', 38000, 1000, 'kitchen', null), -- pork neck
+       ($2, 'Колбаси', 24000, 1000, 'kitchen', 'gluten'), -- grilled sausages
+       ($3, 'Шопска салата', 18000, 1000, 'kitchen', 'milk'), -- tomato, cucumber, cheese
+       ($3, 'Овчарска салата', 20000, 1000, 'kitchen', 'milk, egg'), -- with ham and egg
+       ($3, 'Зелена салата', 12000, 1000, 'kitchen', null), -- lettuce
+       ($4, 'Помфрит', 12000, 1000, 'kitchen', null), -- fries
+       ($4, 'Печени пиперки', 13000, 1000, 'kitchen', null), -- roasted peppers
+       ($4, 'Леб', 4000, 1000, 'kitchen', 'gluten'), -- bread
+       ($5, 'Чај', 7000, 1000, 'bar', null), -- then the bar: tea
+       ($5, 'Еспресо', 7000, 1000, 'bar', null), -- espresso
+       ($5, 'Кока-Кола 0.25', 10000, 1000, 'bar', null), -- cola
+       ($5, 'Сок од портокал', 13000, 1000, 'bar', null), -- orange juice
+       ($5, 'Минерална вода 0.25', 8000, 1000, 'bar', null), -- sparkling water
+       ($5, 'Скопско 0.33', 12000, 1800, 'bar', 'gluten'), -- small beer
+       ($6, 'Црно вино чаша', 18000, 1800, 'bar', 'sulphites'), -- red wine by the glass
+       ($6, 'Бело вино чаша', 18000, 1800, 'bar', 'sulphites'), -- white wine by the glass
+       ($6, 'Вино шише 0.75', 90000, 1800, 'bar', 'sulphites'), -- a bottle
+       ($6, 'Лозова ракија', 12000, 1800, 'bar', null), -- grape rakija
+       ($6, 'Сливова ракија', 12000, 1800, 'bar', null) -- plum rakija
+    `, [starters.id, grillId, salads.id, sides.id, drinksId, wine.id]); // tab ids
 }
 
 // Delete one demo venue and everything in it (tests clean up after themselves). Refuses any other venue.
