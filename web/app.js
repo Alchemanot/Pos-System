@@ -24,6 +24,7 @@ const s = { // all screen state
   roster: [], pick: null, pin: '', loginError: '', // PIN screen
   online: true, // last request reached the hub
   tables: [], area: null, menu: [], cat: 'all', tableId: null, order: null, // tables and ordering
+  guestReqs: [], // guest orders from the table QR codes, waiting for a waiter
   pay: null, // payment in progress: { payers, method, received, key }
   kitchen: [], // kitchen or bar queue
   day: null, receipts: [], dayLeft: null, // business day screen
@@ -79,8 +80,8 @@ async function load(quiet = false) { // called after sign-in, on tab change and 
   if (!s.token) { render(); return; } // PIN screen needs only the roster
   try { // fetch per screen
     if (s.view === 'tables') { // tables and ordering
-      const [tables, day, menu] = await Promise.all([api('GET', '/tables'), api('GET', '/days/current'), api('GET', '/menu')]); // in parallel
-      Object.assign(s, { tables, day: day.day, menu }); // store; menu refreshes so sold-out items show at once
+      const [tables, day, menu, guestReqs] = await Promise.all([api('GET', '/tables'), api('GET', '/days/current'), api('GET', '/menu'), api('GET', '/guest-requests')]); // in parallel
+      Object.assign(s, { tables, day: day.day, menu, guestReqs }); // store; menu refreshes so sold-out items show at once
       if (s.order) await refreshOrder(); // lines move as the kitchen works
     } else if (s.view === 'day') { // business day
       const [day, receipts] = await Promise.all([api('GET', '/days/current'), api('GET', '/receipts/pending')]); // in parallel
@@ -177,13 +178,27 @@ function tablesView() { // till and waiter screen
   return html`<main class="till${table ? ' picked' : ''}">${[ // columns
     html`<aside class="bills" aria-label="Tables">${[ // left: table map
       !s.day && html`<div class="warn">No business day is open, so nothing can be sold. <button data-act="go" data-view="day">Open the day</button></div>`, // day closed
+      s.guestReqs.length > 0 && guestQueue(), // guest orders waiting for a waiter
       areas.length > 1 && html`<div class="seg" role="group" aria-label="Dining area">${areas.map((a) => html`<button data-act="area" data-area="${a}"${pressed(a === area)}>${a}</button>`)}</div>`, // area switch
-      html`<div class="tables">${s.tables.filter((t) => t.area === area).map((t) => html`<button class="tile ${t.order_id ? 'open' : 'free'}" data-act="table" data-id="${t.id}" aria-label="Table ${t.label}, ${t.order_id ? 'open bill' : 'free'}"${pressed(t.id === s.tableId)}><b>${t.label}</b><small>${t.order_id ? 'Open' : 'Free'}</small></button>`)}</div>`, // table tiles
+      html`<div class="tables">${s.tables.filter((t) => t.area === area).map((t) => { const ask = s.guestReqs.some((r) => r.table_id === t.id); return html`<button class="tile ${t.order_id ? 'open' : 'free'}${ask ? ' ask' : ''}" data-act="table" data-id="${t.id}" aria-label="Table ${t.label}, ${t.order_id ? 'open bill' : 'free'}${ask ? ', guest order waiting' : ''}"${pressed(t.id === s.tableId)}><b>${t.label}</b><small>${ask ? 'Guest order' : t.order_id ? 'Open' : 'Free'}</small></button>`; })}</div>`, // table tiles; a waiting guest order says so in words
       html`<p class="legend"><span class="key open"></span>Open bill <span class="key free"></span>Free</p>`, // legend
     ]}</aside>`, // end of left
     html`<section class="menu">${s.order ? (s.pay ? payView() : menuView()) : pickView(table)}</section>`, // middle: menu or payment
     html`<section class="ticket">${s.order && ticketView(table)}</section>`, // right: the bill
   ]}</main>`; // end of screen
+}
+
+// Guest orders from the table QR codes: nothing is cooked or billed until a waiter accepts.
+function guestQueue() { // s.guestReqs is not empty
+  return html`<section class="greqs" aria-label="Guest orders">${[ // list
+    html`<h2>Guest orders <span class="count">${s.guestReqs.length}</span></h2>`, // title with count
+    s.guestReqs.map((r) => html`<article class="greq">${[ // one request
+      html`<header><b>Table ${r.table_label}</b><span class="muted">${since(r.created_at)} ago</span></header>`, // where and since when
+      html`<ul>${r.items.map((i) => html`<li>${i.quantity}× ${i.name}${i.sold_out && html` <span class="bad">sold out</span>`}</li>`)}</ul>`, // what; a dish sold out since then is flagged
+      html`<p class="sum sub"><span>Total</span><b>${money(r.total_minor)}</b></p>`, // at today's prices
+      html`<div class="actions"><button class="ghost" data-act="gdecline" data-id="${r.id}" aria-label="Decline table ${r.table_label}'s order">Decline</button><button class="accent" data-act="gaccept" data-id="${r.id}" aria-label="Accept table ${r.table_label}'s order and send it">Accept and send</button></div>`, // decide
+    ]}</article>`), // end of request
+  ]}</section>`; // end of list
 }
 
 // Middle column before an order is open.
@@ -367,7 +382,7 @@ function reportView() { // managers only; the API refuses everyone else
       html`<section class="panel"><h2>Staff</h2>${r.staff.length ? html`<table><thead><tr><th scope="col">Name</th><th scope="col" class="num">Paid bills</th><th scope="col" class="num">Sales</th><th scope="col" class="num">Open</th></tr></thead><tbody>${r.staff.map((x) => html`<tr><td>${x.name}<small>${ROLE[x.role] ?? x.role}</small></td><td class="num">${x.paid_bills}</td><td class="num">${amount(x.sales_minor)}</td><td class="num">${x.open_bills}</td></tr>`)}</tbody></table>` : empty('No bills opened yet.')}</section>`, // per person
       html`<section class="panel"><h2>Open bills</h2>${r.open_bills.length ? html`<table><thead><tr><th scope="col">Table</th><th scope="col">Waiter</th><th scope="col" class="num">Open for</th><th scope="col" class="num">Total</th><th scope="col" class="num">Paid</th></tr></thead><tbody>${r.open_bills.map((o) => html`<tr><td>${o.table_label ?? `Counter #${o.id}`}</td><td>${o.waiter}</td><td class="num">${since(o.opened_at)}</td><td class="num">${amount(o.total_minor)}</td><td class="num">${amount(o.paid_minor)}</td></tr>`)}</tbody></table>` : empty('No open bills.')}</section>`, // oldest first
       html`<section class="panel"><h2>Voids</h2>${r.voids.length ? html`<ul class="rows voids">${r.voids.map((v) => html`<li><span><b>${v.quantity}× ${v.name}</b><small>${v.void_reason}. Voided by ${v.voided_by}, approved by ${v.approved_by}, ${v.table_label ? `table ${v.table_label}` : `counter order ${v.order_id}`}.</small></span><b class="num">${money(v.amount_minor)}</b></li>`)}</ul>` : empty('No voids today.')}</section>`, // every void with who and why
-      html`<section class="panel"><h2>Guest menu</h2><p>Guests scan a QR code on the table and see the live menu on their phone, sold-out items included. Make a QR code of this address and print it for the tables:</p><p class="url"><a href="/guest" target="_blank" rel="noopener">${guest}</a></p><p class="muted">With a temporary demo link the address changes on every restart, so print the codes once the hub has its permanent address.</p></section>`, // QR link
+      html`<section class="panel"><h2>Table QR codes</h2><p>Make a QR code of each table's address and put it on that table. Guests see the live menu and can send an order, which waits on the Tables screen until a waiter accepts it. The secret in each address stops orders for other tables.</p><ul class="rows">${(r.guest_links ?? []).map((l) => html`<li><span>Table ${l.label}<small>${l.area}</small></span><a class="url" href="/guest?t=${l.guest_token}" target="_blank" rel="noopener">${guest}?t=${l.guest_token}</a></li>`)}</ul><p class="muted">Menu only, no ordering: <a href="/guest" target="_blank" rel="noopener">${guest}</a>. With a temporary demo link the address changes on every restart, so print the codes once the hub has its permanent address.</p></section>`, // per-table QR links
     ]}</div>`, // end of panels
   ]}</main>`; // end
 }
@@ -544,6 +559,21 @@ const A = { // handler per data-act; d = the button's data-* values
       await api('PATCH', `/lines/${l.id}`, { status: 'ready' }); // ready at the pass
     } // end of loop
     await load(true); // redraw the queue
+  }), // end of handler
+
+  // guest orders
+  gaccept: (d) => act(async () => { // onto the table's bill and to the kitchen and bar
+    const r = s.guestReqs.find((x) => x.id === Number(d.id)); // the request
+    const out = await api('POST', `/guest-requests/${d.id}/accept`); // a sold-out dish refuses the whole order
+    toast(`Table ${r.table_label}: ${out.sent} item${out.sent === 1 ? '' : 's'} sent to the kitchen and bar.`); // confirm
+    if (s.order?.id === out.order_id) await refreshOrder(); // the bill on screen gets the lines
+    await load(true); // queue and tiles update
+  }), // end of handler
+  gdecline: (d) => act(async () => { // nothing billed; the waiter goes to the table
+    const r = s.guestReqs.find((x) => x.id === Number(d.id)); // the request
+    await api('POST', `/guest-requests/${d.id}/decline`); // the guest's phone says the waiter is coming
+    toast(`Declined. Go to table ${r.table_label} and take the order in person.`); // what to do now
+    await load(true); // queue and tiles update
   }), // end of handler
 
   // business day and fiscal queue

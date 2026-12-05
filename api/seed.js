@@ -77,6 +77,7 @@ export async function unseed(db, venueId) { // db: a pg client inside a transact
   if (!rowCount) throw new Error(`venue ${venueId} is not a demo venue`); // stop before deleting anything
   const orders = 'select id from orders where venue_id = $1'; // this venue's orders
   for (const sql of [ // children before parents, following the foreign keys
+    'delete from guest_request where venue_id = $1', // guest orders
     `delete from audit_log where order_id in (${orders}) or staff_id in (select id from staff where venue_id = $1)`, // audit rows
     `delete from fiscal_receipt where order_id in (${orders})`, // receipts
     `delete from payment where order_id in (${orders})`, // tenders

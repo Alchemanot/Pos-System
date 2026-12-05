@@ -107,6 +107,14 @@ input { font: inherit; min-height: var(--tap); padding: .5rem .75rem; border: 1.
 .tile.free, .key.free { border: 2.5px dashed var(--muted); background: transparent; } /* free table */
 .tile.open, .key.open { background: var(--sage); border-color: var(--sage); } /* open bill */
 .tile[aria-pressed="true"] { background: var(--ink); color: #fff; border: 2.5px solid var(--ink); } /* chosen table */
+.tile.ask { box-shadow: 0 0 0 3px var(--accent); } /* guest order waiting: an orange ring, and the tile says "Guest order" */
+.greqs { margin-bottom: 1rem; display: grid; gap: .75rem; } /* guest orders above the table map */
+.greqs h2 { display: flex; align-items: center; gap: .5rem; margin: 0; } /* title */
+.count { display: inline-grid; place-items: center; min-width: 1.8rem; height: 1.8rem; padding: 0 .4rem; border-radius: 999px; background: var(--accent); font-size: 1rem; } /* how many; ink on orange 5.6:1 */
+.greq { border: 2px solid var(--accent); border-radius: var(--radius); padding: .75rem; background: #fff; } /* one guest order */
+.greq header { display: flex; justify-content: space-between; align-items: baseline; } /* table and age */
+.greq ul { margin: .4rem 0; padding-left: 1.1rem; } /* items */
+.greq .actions { margin-top: .5rem; flex-wrap: wrap; } /* decline and accept; wrap in the narrow column */
 .legend { display: flex; align-items: center; gap: .4rem; margin-top: 1rem; color: var(--muted); font-size: .9rem; } /* legend */
 .key { display: inline-block; width: 1rem; height: 1rem; border-radius: 4px; margin-left: .6rem; } /* legend swatch */
 
@@ -239,6 +247,24 @@ a:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; } /* keyb
 .tag { display: inline-block; margin-left: .5rem; padding: .05rem .5rem; border-radius: 6px; background: #f6d9dd; color: var(--red); font-size: .8rem; font-weight: 700; vertical-align: middle; } /* "Sold out today", 5.8:1 */
 .guest-foot { padding: 1.5rem 1.25rem 3rem; color: var(--muted); } /* allergy and ordering note */
 .guest-foot b { color: var(--ink); } /* the important part */
+.guest.has-basket { padding-bottom: 6rem; } /* the basket bar never covers the footer */
+.order-ctl { grid-column: 1 / -1; justify-self: end; margin-top: .3rem; } /* add control under the price */
+.add { min-height: 44px; padding: .3rem 1.4rem; border-color: var(--ink); } /* "Add", 44px touch target */
+.qty-ctl { display: inline-flex; align-items: center; gap: .75rem; } /* − n + */
+.qty-ctl button { min-height: 44px; width: 44px; padding: 0; font-size: 1.3rem; } /* square steps */
+.qty-ctl b { min-width: 2ch; text-align: center; font-size: 1.15rem; } /* count */
+.basket-bar { position: fixed; left: 50%; bottom: 0; transform: translateX(-50%); width: min(44rem, 100%); display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .75rem 1.25rem calc(.75rem + env(safe-area-inset-bottom)); background: var(--ink); color: #fff; z-index: 3; } /* basket, in thumb reach; clears the phone's home bar */
+.basket-bar span { display: grid; } /* count over total */
+.basket-bar button { flex: none; } /* keeps its size */
+.basket { list-style: none; margin: 0 0 1rem; padding: 0; } /* lines in the review */
+.basket li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .6rem 0; border-bottom: 1px solid var(--bg); } /* name and stepper */
+.basket li > span { font-weight: 600; } /* item name */
+.notice { margin: 1rem 1.25rem 0; padding: .75rem 1rem; background: #fbe3d6; border: 1.5px dashed var(--accent); border-radius: var(--radius); font-weight: 600; } /* why ordering is off */
+.gsent { display: grid; gap: .75rem; padding: 1rem 1.25rem 0; } /* sent orders, newest first */
+.gstatus { display: grid; gap: .2rem; padding: .85rem 1rem; border-radius: var(--radius); background: #fff; border: 1.5px solid var(--line); border-left-width: 6px; } /* one sent order; the title says its state */
+.gstatus.pending { border-left-color: var(--amber); } /* waiting for the waiter */
+.gstatus.accepted { border-left-color: var(--ok); } /* confirmed */
+.gstatus.declined { border-left-color: var(--red); } /* the waiter comes over */
 
 /* ---------- dialogs and messages ---------- */
 .scrim { position: fixed; inset: 0; background: rgba(15, 29, 33, .55); display: grid; place-items: center; padding: 1rem; z-index: 10; } /* dim the screen */

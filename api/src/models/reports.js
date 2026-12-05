@@ -8,7 +8,9 @@ export async function day(db, venueId) { // venueId from the sign-in token
       order by closed_at is null desc, opened_at desc limit 1`, // the open one first, else the newest
     [venueId], // parameter
   ); // end of query
-  if (!d) return { day: null }; // nothing traded yet
+  const { rows: links } = await db.query('select label, area, guest_token from dining_table where venue_id = $1 order by area, label', [venueId]); // one QR code per table
+  // shortcut: a table's QR secret never changes; add a "new codes" button if a printed code leaks.
+  if (!d) return { day: null, guest_links: links }; // nothing traded yet, but the codes can be printed
   const q = async (sql) => (await db.query(sql, [d.id])).rows; // every query below takes the day id as $1
   const bills = `select o.*, ${TOTAL} as total from orders o where o.business_day_id = $1`; // the day's orders with their totals
   const [[totals], pays, items, staff, voids, open] = await Promise.all([ // one client runs them one after another
@@ -60,6 +62,6 @@ export async function day(db, venueId) { // venueId from the sign-in token
     day: d, // which day
     totals: { ...totals, void_count: voids.length, void_minor: voids.reduce((a, v) => a + v.amount_minor, 0) }, // headline numbers
     payments: { cash_minor: cash.amount_minor, card_minor: card.amount_minor, tips_minor: cash.tips_minor + card.tips_minor, card_in_flight: card.in_flight }, // money by method
-    top_items: items, staff, voids, open_bills: open, // the lists
+    top_items: items, staff, voids, open_bills: open, guest_links: links, // the lists
   }; // end of report
 }

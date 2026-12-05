@@ -8,6 +8,7 @@ import menuController from './controllers/menu.js'; // /menu
 import ordersController from './controllers/orders.js'; // /tables, /orders, /lines, /kitchen
 import paymentsController from './controllers/payments.js'; // /payments, /receipts
 import reportsController from './controllers/reports.js'; // /reports: manager numbers
+import guestController from './controllers/guest.js'; // /guest/*: QR menu and guest orders
 import webController from './controllers/web.js'; // / and /web/*: the staff screens
 
 export function buildApp({ logger = false } = {}) { // returns a Fastify instance ready to listen
@@ -36,6 +37,7 @@ export function buildApp({ logger = false } = {}) { // returns a Fastify instanc
   app.register(ordersController); // orders and lines
   app.register(paymentsController); // payments and receipts
   app.register(reportsController); // manager report
+  app.register(guestController); // guest menu and orders
   app.register(webController); // staff screens
   return app; // ready
 }

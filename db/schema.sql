@@ -1,4 +1,4 @@
--- Prototype POS database: one schema (public), one file, 12 tables.
+-- Prototype POS database: one schema (public), one file, 13 tables.
 -- Kept from CLAUDE.md because they cost one column or constraint each:
 --   money in integer minor units (1 MKD = 100), name/price/tax copied into each order line,
 --   tax rate per item, business day separate from calendar day, who/why/approver on voids.
@@ -15,6 +15,7 @@ create table dining_table ( -- a table guests sit at
   venue_id bigint not null references venue (id), -- which venue
   label    text not null, -- e.g. "12"
   area     text not null default 'Main room', -- e.g. "Winter garden"
+  guest_token text not null unique default replace(gen_random_uuid()::text, '-', ''), -- secret in the table's QR code: guests order only for the table they sit at
   unique (venue_id, label) -- no duplicate table numbers
 ); -- end dining_table
 
@@ -141,3 +142,22 @@ create table audit_log ( -- voids, discounts, refunds, no-sales: who, what, when
 create index on audit_log (staff_id, at); -- exception report per employee
 create index on audit_log (approver_id); -- approvals per manager
 create index on audit_log (order_id); -- history of an order
+
+create table guest_request ( -- an order a guest sent from the table QR menu; nothing is billed until a waiter accepts it
+  id         bigint generated always as identity primary key, -- sequential id, for staff
+  key        uuid not null unique default gen_random_uuid(), -- the guest's handle for checking the status; ids would be guessable
+  venue_id   bigint not null references venue (id), -- which venue
+  table_id   bigint not null references dining_table (id), -- the table whose QR code was used
+  items      jsonb not null, -- [{"menu_item_id": 7, "quantity": 2}] as the guest chose them; prices are copied only on accept
+  status     text not null default 'pending' check (status in ('pending', 'accepted', 'declined')), -- waiting for a waiter, or decided
+  created_at timestamptz not null default now(), -- when the guest sent it
+  decided_at timestamptz, -- when a waiter accepted or declined it
+  decided_by bigint references staff (id), -- which waiter
+  order_id   bigint references orders (id), -- the bill it was added to
+  check (status = 'pending' or (decided_at is not null and decided_by is not null)), -- a decision has who and when
+  check (status <> 'accepted' or order_id is not null) -- an accepted request is on a bill
+); -- end guest_request
+create index on guest_request (venue_id) where status = 'pending'; -- the waiters' queue
+create index on guest_request (table_id); -- foreign key; requests per table
+create index on guest_request (order_id); -- foreign key
+create index on guest_request (decided_by); -- foreign key; decisions per waiter

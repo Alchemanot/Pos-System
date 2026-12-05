@@ -194,3 +194,39 @@ test('guest menu: public, and only this hub\'s venue', async () => { // QR menu
   assert.equal((await app.inject({ method: 'GET', url: '/guest/menu' })).statusCode, 404); // has no guest menu to show
   assert.equal((await app.inject({ method: 'GET', url: '/guest' })).statusCode, 200); // the page itself is served
 }); // end of test
+
+test('guest orders from the table QR code; a waiter accepts or declines', async () => { // guest ordering
+  process.env.VENUE_ID = String(ids.venue); // hub pinned to this run's venue
+  ok(await call('POST', '/days', { business_date: '2026-12-04' }), 201); // the earlier day is closed: open the next one
+  const links = ok(await call('GET', '/reports/day', undefined, 'manager'), 200).guest_links; // QR codes, managers only
+  const t = links.find((l) => l.label === '2').guest_token; // table 2's secret
+  const guest = (method, url, payload) => app.inject({ method, url, payload }); // no token: a guest's phone
+  const menu = ok(await guest('GET', `/guest/menu?t=${t}`), 200); // the menu with the table
+  assert.deepEqual([menu.table.label, menu.ordering], ['2', true]); // ordering is on
+  assert.equal(ok(await guest('GET', '/guest/menu'), 200).table, null); // no code: browse only
+  assert.equal((await guest('POST', '/guest/requests', { t: '0'.repeat(32), items: [{ menu_item_id: ids.beer, quantity: 1 }] })).statusCode, 404); // made-up code
+  assert.equal((await guest('POST', '/guest/requests', { t, items: [{ menu_item_id: ids.pastrmajlija, quantity: 1 }] })).statusCode, 409); // sold out
+  const sent = ok(await guest('POST', '/guest/requests', { t, items: [{ menu_item_id: ids.kebab10, quantity: 2 }, { menu_item_id: ids.beer, quantity: 1 }] }), 201); // the guest's order
+  assert.equal(ok(await guest('GET', `/guest/requests/${sent.key}`), 200).status, 'pending'); // waiting for a waiter
+  const queue = ok(await call('GET', '/guest-requests'), 200); // the waiter's screen
+  assert.equal(queue.length, 1); // one waiting
+  assert.deepEqual([queue[0].table_label, queue[0].total_minor], ['2', 65000]); // 2 x 250 + 150 MKD
+  const order = ok(await call('POST', '/orders', { table_id: ids.tables[1] }), 201); // meanwhile the waiter started a bill on table 2
+  const own = ok(await call('POST', `/orders/${order.id}/lines`, { menu_item_id: ids.coffee }), 201); // and wrote a coffee, not sent yet
+  const accepted = ok(await call('POST', `/guest-requests/${queue[0].id}/accept`), 200); // accept
+  assert.deepEqual([accepted.order_id, accepted.sent], [order.id, 2]); // onto the same bill, two lines
+  const lines = ok(await call('GET', `/orders/${order.id}`), 200).lines; // the bill
+  assert.deepEqual(lines.map((l) => [l.name, l.status]), [['Кафе', 'new'], ['Ќебапи 10 парчиња', 'sent'], ['Скопско 0.5', 'sent']]); // guest lines sent, the waiter's coffee left alone
+  assert.equal(lines.find((l) => l.id === own.id).status, 'new'); // still the waiter's to send
+  assert.ok(ok(await call('GET', '/kitchen?station=kitchen'), 200).some((l) => l.order_id === order.id)); // the kitchen sees the kebabs
+  assert.equal((await call('POST', `/guest-requests/${queue[0].id}/accept`)).statusCode, 409); // a second waiter cannot accept it again
+  assert.equal(ok(await guest('GET', `/guest/requests/${sent.key}`), 200).status, 'accepted'); // the guest sees it
+  const again = ok(await guest('POST', '/guest/requests', { t, items: [{ menu_item_id: ids.coffee, quantity: 1 }] }), 201); // another order
+  const [waiting] = ok(await call('GET', '/guest-requests'), 200); // in the queue
+  ok(await call('POST', `/guest-requests/${waiting.id}/decline`), 200); // the waiter goes to the table instead
+  assert.equal(ok(await guest('GET', `/guest/requests/${again.key}`), 200).status, 'declined'); // the guest sees it
+  assert.equal(ok(await call('GET', `/orders/${order.id}`), 200).lines.length, 3); // nothing added to the bill
+  for (let i = 0; i < 3; i++) ok(await guest('POST', '/guest/requests', { t, items: [{ menu_item_id: ids.coffee, quantity: 1 }] }), 201); // three waiting
+  assert.equal((await guest('POST', '/guest/requests', { t, items: [{ menu_item_id: ids.coffee, quantity: 1 }] })).statusCode, 429); // a fourth waits for the waiter
+  delete process.env.VENUE_ID; // unpinned again
+}); // end of test
