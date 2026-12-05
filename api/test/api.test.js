@@ -157,3 +157,12 @@ test('fiscal receipt prints once, then the day closes', async () => { // fiscal 
   assert.equal((await call('POST', '/days/close', {})).statusCode, 403); // waiter cannot close
   assert.ok(ok(await call('POST', '/days/close', {}, 'manager'), 200).closed_at); // manager closes
 }); // end of test
+
+test('a locked-out PIN says so instead of "wrong PIN"', async () => { // lockout message
+  const login = (pin) => app.inject({ method: 'POST', url: '/login', payload: { staff_id: ids.cashier, pin } }); // cashier sign-in; no other test uses her
+  for (let i = 0; i < 4; i++) assert.equal((await login('9999')).statusCode, 401); // four wrong PINs: still just wrong
+  assert.equal((await login('9999')).statusCode, 429); // the fifth locks her out
+  const locked = await login('3333'); // even the right PIN during the lockout
+  assert.equal(locked.statusCode, 429); // refused
+  assert.match(locked.json().error, /try again in 5 min/i); // and the screen can say why and for how long
+}); // end of test

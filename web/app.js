@@ -568,7 +568,7 @@ function signIn() { // s.pick and s.pin are set
       sessionStorage.setItem('pos.me', JSON.stringify(out.staff)); // who
       await load(); // first screen
     } catch (e) { // refused
-      s.loginError = e.status === 0 ? e.message : 'Wrong PIN. After 5 wrong tries the account locks for 5 minutes.'; // near the keypad
+      s.loginError = e.status === 0 || e.status === 429 ? e.message : 'Wrong PIN. After 5 wrong tries the account locks for 5 minutes.'; // near the keypad
     } finally { // in every case
       s.pin = ''; // never keep a PIN around
     } // end of try

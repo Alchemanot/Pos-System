@@ -22,6 +22,9 @@ export function checkPin(staffId, pin, stored) { // true only for the right PIN 
   return false; // wrong PIN
 }
 
+// Milliseconds left on a person's lockout; 0 when they may try.
+export const lockedFor = (staffId) => Math.max(0, (failures.get(staffId)?.until ?? 0) - Date.now()); // so the screen can say "locked" instead of "wrong PIN"
+
 // Sign claims into "<base64url json>.<base64url hmac>".
 export function signToken(claims, secret) { // claims: { staffId, venueId, role, exp }
   const body = Buffer.from(JSON.stringify(claims)).toString('base64url'); // encode the claims

@@ -1,6 +1,6 @@
 // Staff: roster for the PIN screen, PIN check, manager approval.
 import { httpError } from '../errors.js'; // HTTP errors
-import { checkPin } from '../auth.js'; // PIN check with lockout
+import { checkPin, lockedFor } from '../auth.js'; // PIN check with lockout
 
 const MANAGERS = ['supervisor', 'manager', 'owner']; // roles that may approve voids and close the day
 
@@ -22,7 +22,11 @@ export async function verify(db, staffId, pin) { // used for sign-in and for man
     'select id, venue_id, name, role, pin_hash from staff where id = $1 and active', // inactive staff cannot sign in
     [staffId], // parameter
   ); // end of query
-  if (!person || !checkPin(person.id, pin, person.pin_hash)) throw httpError(401, 'wrong PIN or staff member'); // same message for both
+  if (!person || !checkPin(person.id, pin, person.pin_hash)) { // refused
+    const ms = person ? lockedFor(person.id) : 0; // locked out, or just wrong?
+    if (ms) throw httpError(429, `Too many wrong PINs for ${person.name}. Try again in ${Math.ceil(ms / 60_000)} min.`); // otherwise the right PIN looks broken
+    throw httpError(401, 'wrong PIN or staff member'); // same message for unknown person and wrong PIN
+  } // end of refusal
   delete person.pin_hash; // never send the hash out
   return person; // the verified person
 }
